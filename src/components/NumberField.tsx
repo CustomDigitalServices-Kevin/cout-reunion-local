@@ -11,9 +11,9 @@ interface Props {
 }
 
 export function NumberField({ kind, label, value, testId, change }: Props) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const errorId = useId();
-  const invalid = parseNumber(value, ranges[kind]) === null;
+  const invalid = parseNumber(value, ranges[kind], language) === null;
   return (
     <label>
       {label}

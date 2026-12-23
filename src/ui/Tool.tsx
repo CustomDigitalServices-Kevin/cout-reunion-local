@@ -6,6 +6,7 @@ import { costCents, type Group, roomHourlyCents } from "../core/cost";
 import { type Currency, formatMoney } from "../core/format";
 import { parseNumber, ranges } from "../core/input";
 import { useLocale } from "../i18n/context";
+import type { Language } from "../i18n/language";
 import { useStopwatch } from "./useStopwatch";
 import "./tool.css";
 
@@ -15,11 +16,11 @@ const initial: GroupInput[] = [
 ];
 
 /** Null as soon as one field is unusable: a partial total would be wrong without saying so. */
-function readRoom(inputs: GroupInput[]) {
+function readRoom(inputs: GroupInput[], language: Language) {
   const groups: Group[] = [];
   for (const input of inputs) {
-    const people = parseNumber(input.people, ranges.people);
-    const rate = parseNumber(input.rate, ranges.rate);
+    const people = parseNumber(input.people, ranges.people, language);
+    const rate = parseNumber(input.rate, ranges.rate, language);
     if (people === null || rate === null) return null;
     groups.push({ people, hourlyCents: Math.round(rate * 100) });
   }
@@ -31,7 +32,7 @@ export function Tool() {
   const [groups, setGroups] = useState(initial);
   const [currency, setCurrency] = useState<Currency>("EUR");
   const { watch, elapsedMs, toggle, reset } = useStopwatch();
-  const hourlyCents = readRoom(groups);
+  const hourlyCents = readRoom(groups, language);
   const money = (cents: number) => formatMoney(cents, currency, language);
   const amount = (durationMs: number) =>
     hourlyCents === null ? "..." : money(costCents(hourlyCents, durationMs));

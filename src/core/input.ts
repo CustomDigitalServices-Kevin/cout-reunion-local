@@ -1,3 +1,5 @@
+import type { Language } from "../i18n/language";
+
 export interface Range {
   min: number;
   max: number;
@@ -11,9 +13,14 @@ export const ranges = {
   occurrences: { min: 1, max: 5_000, decimals: 0 },
 } satisfies Record<string, Range>;
 
-/** Read a typed number, with a decimal comma or point. Null when it is not usable. */
-export function parseNumber(text: string, range: Range) {
-  const compact = text.replace(/[ \u00a0\u202f]/g, "").replace(",", ".");
+/**
+ * Read a typed number, with a decimal comma or point. Null when it is not usable.
+ * In English, commas followed by three digits separate thousands: 3,500 or 3,500.50.
+ */
+export function parseNumber(text: string, range: Range, language: Language) {
+  const typed = text.replace(/[ \u00a0\u202f]/g, "");
+  const thousands = language === "en" && /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(typed);
+  const compact = thousands ? typed.replaceAll(",", "") : typed.replace(",", ".");
   const match = /^\d+(?:\.(\d+))?$/.exec(compact);
   if (!match || (match[1]?.length ?? 0) > range.decimals) return null;
   const value = Number(compact);

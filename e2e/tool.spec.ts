@@ -55,6 +55,14 @@ test("shows overtime, then resets", async ({ page }) => {
   await expect(page.getByTestId("state")).toHaveText("Chronomètre à l'arrêt");
 });
 
+test("reads English thousands separators", async ({ page }) => {
+  await openApp(page, "en");
+  await page.getByTestId("remove-2").click();
+  await page.getByTestId("people-1").fill("1,000");
+  // 1,000 people at 60 per hour for the 30 minute target.
+  await expect(page.getByTestId("target-cost")).toHaveText("€30,000.00");
+});
+
 test("hides every total while a field is invalid and fits at 320 px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await openApp(page);

@@ -47,13 +47,13 @@ function Target({ hourlyCents, elapsedMs, money, minutes }: Props & { minutes: n
 }
 
 export function Projection({ hourlyCents, elapsedMs, money }: Props) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [target, setTarget] = useState("30");
   const [frequency, setFrequency] = useState<Frequency>("weekly");
   const [custom, setCustom] = useState("12");
-  const minutes = parseNumber(target, ranges.target);
+  const minutes = parseNumber(target, ranges.target, language);
   const count =
-    frequency === "custom" ? parseNumber(custom, ranges.occurrences) : presets[frequency];
+    frequency === "custom" ? parseNumber(custom, ranges.occurrences, language) : presets[frequency];
   function yearly(durationMs: number | null) {
     if (hourlyCents === null || durationMs === null || count === null) return MISSING;
     return money(annualCents(hourlyCents, durationMs, count));
