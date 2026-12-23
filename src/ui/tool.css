@@ -1,0 +1,69 @@
+.currency {
+  max-width: 10rem;
+  margin-bottom: 1rem;
+}
+.group {
+  display: grid;
+  gap: 0.75rem 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: start;
+  padding-block: 1rem;
+  border-top: 1px solid var(--line);
+}
+.group button {
+  /* Line up with the inputs, below the label row. */
+  margin-top: 1.85rem;
+}
+input[aria-invalid="true"] {
+  border-color: #a34a00;
+  box-shadow: inset 0 0 0 1px #a34a00;
+}
+.field-error {
+  color: #743700;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+.live {
+  border-top: 3px solid var(--accent);
+}
+.figures {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  margin-block: 1rem;
+}
+.figures dd {
+  font-size: 1.25rem;
+  color: var(--ink);
+}
+.figures .big {
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  line-height: 1.15;
+  color: var(--accent);
+}
+.figures .over dd {
+  color: #a34a00;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 0.8rem;
+  margin-top: 1rem;
+  accent-color: var(--accent);
+}
+.columns {
+  display: grid;
+  gap: 0 1.25rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+@media (max-width: 31rem) {
+  .group button {
+    margin-top: 0;
+  }
+}
