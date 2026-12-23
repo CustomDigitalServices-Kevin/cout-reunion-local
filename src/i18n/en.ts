@@ -50,7 +50,7 @@ export const en: Dictionary<typeof fr> = {
   annualTarget: "At the target duration",
   annualElapsed: "At the measured duration",
   assumption:
-    "The suggested numbers are assumptions that leave out about six weeks of leave and public holidays. Pick “Another number” to enter your own.",
+    "The suggested numbers are assumptions that leave out leave and public holidays: about eight weeks for a daily meeting, six for a weekly or fortnightly one, one month for a monthly one. Pick “Another number” to enter your own.",
   invalid: {
     people: "Enter a whole number between 0 and 10,000.",
     rate: "Enter an amount between 0 and 100,000 with at most two decimals.",

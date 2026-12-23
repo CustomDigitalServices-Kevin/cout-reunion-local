@@ -47,7 +47,7 @@ export const fr = {
   annualTarget: "À la durée cible",
   annualElapsed: "À la durée mesurée",
   assumption:
-    "Les nombres proposés sont des hypothèses qui retirent environ six semaines de congés et de jours fériés. Choisissez « Autre nombre » pour saisir le vôtre.",
+    "Les nombres proposés sont des hypothèses, congés et jours fériés déduits : environ huit semaines de moins pour une réunion quotidienne, six pour une réunion hebdomadaire ou toutes les deux semaines, un mois pour une réunion mensuelle. Choisissez « Autre nombre » pour saisir le vôtre.",
   invalid: {
     people: "Saisissez un nombre entier entre 0 et 10 000.",
     rate: "Saisissez un montant entre 0 et 100 000, avec deux décimales au plus.",
