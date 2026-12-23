@@ -1,0 +1,9 @@
+{
+  "slug": "cout-reunion",
+  "repo": "cout-reunion-local",
+  "port": 4184,
+  "name": {
+    "fr": "Calculateur de coût de réunion",
+    "en": "Meeting cost calculator"
+  }
+}
