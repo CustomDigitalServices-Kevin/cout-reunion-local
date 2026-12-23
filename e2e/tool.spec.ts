@@ -21,12 +21,13 @@ for (const [language, cost, annual] of [
       await fourPeople(page);
       const toggle = page.getByTestId("toggle");
       await toggle.click();
-      await page.clock.runFor("10:00");
+      // Jumps, as after a sleeping tab: thousands of ticks in one go crash the WebKit test build.
+      await page.clock.fastForward("10:00");
       await toggle.click();
-      await page.clock.runFor("45:00");
+      await page.clock.fastForward("45:00");
       await expect(page.getByTestId("elapsed")).toHaveText("00:10:00");
       await toggle.click();
-      await page.clock.runFor("20:00");
+      await page.clock.fastForward("20:00");
       await expect(page.getByTestId("elapsed")).toHaveText("00:30:00");
       await expect(page.getByTestId("cost")).toHaveText(cost);
       await expect(page.getByTestId("annual-target")).toHaveText(annual);
