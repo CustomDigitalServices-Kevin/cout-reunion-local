@@ -9,9 +9,18 @@ export interface Range {
 export const ranges = {
   people: { min: 0, max: 10_000, decimals: 0 },
   rate: { min: 0, max: 100_000, decimals: 2 },
+  salary: { min: 1, max: 10_000_000, decimals: 2 },
+  charges: { min: 0, max: 200, decimals: 1 },
+  hours: { min: 1, max: 4_000, decimals: 0 },
   target: { min: 1, max: 1_440, decimals: 0 },
   occurrences: { min: 1, max: 5_000, decimals: 0 },
 } satisfies Record<string, Range>;
+
+/** Text of an amount as the user would type it. */
+export function typedAmount(cents: number, language: Language) {
+  const text = (cents / 100).toFixed(2);
+  return language === "fr" ? text.replace(".", ",") : text;
+}
 
 /**
  * Read a typed number, with a decimal comma or point. Null when it is not usable.

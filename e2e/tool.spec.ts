@@ -49,7 +49,8 @@ test("shows overtime, then resets", async ({ page }) => {
   await page.getByTestId("target").fill("5");
   await page.getByTestId("toggle").click();
   await page.clock.runFor("06:00");
-  await expect(page.getByTestId("gap")).toHaveText("4,00\u00a0€ · 00:01:00");
+  await expect(page.getByTestId("gap")).toHaveText("00:01:00");
+  await expect(page.getByTestId("difference")).toHaveText("+4,00\u00a0€");
   await expect(page.getByText("Dépassement")).toBeVisible();
   await page.getByTestId("reset").click();
   await expect(page.getByTestId("elapsed")).toHaveText("00:00:00");
@@ -75,4 +76,96 @@ test("hides every total while a field is invalid and fits at 320 px", async ({ p
   await page.getByTestId("frequency").selectOption("custom");
   await accessible(page);
   await fits(page);
+});
+
+test("someone joins: the past keeps its cost, unless it was a correction", async ({ page }) => {
+  await page.clock.install({ time: start });
+  await openApp(page);
+  // The test clock ticks on its own: freeze it, then jump.
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+  await fourPeople(page);
+  await page.getByTestId("toggle").click();
+  await page.clock.fastForward("10:00");
+  await page.getByTestId("people-1").fill("6");
+  await expect(page.getByTestId("changed")).toContainText("00:10:00");
+  await expect(page.getByTestId("cost")).toHaveText("40,00\u00a0€");
+  await page.clock.fastForward("20:00");
+  await expect(page.getByTestId("cost")).toHaveText("160,00\u00a0€");
+  await expect(page).toHaveTitle(/^160,00\s€ · 00:30:00/);
+  // An unreadable field hides the total without losing the measure.
+  await page.getByTestId("people-1").fill("");
+  await expect(page.getByTestId("cost")).toHaveText("...");
+  await page.getByTestId("people-1").fill("6");
+  await expect(page.getByTestId("cost")).toHaveText("160,00\u00a0€");
+  await page.getByTestId("correct").click();
+  await expect(page.getByTestId("cost")).toHaveText("180,00\u00a0€");
+  await expect(page.getByTestId("changed")).toHaveCount(0);
+  await page.getByTestId("people-1").fill("8");
+  await expect(page.getByTestId("changed")).toContainText("00:30:00");
+  // The accessibility engine needs a clock that runs.
+  await page.clock.resume();
+  await accessible(page);
+});
+
+test("a stopwatch started late or left running is corrected", async ({ page }) => {
+  await page.clock.install({ time: start });
+  await openApp(page);
+  // The test clock ticks on its own: freeze it, then jump.
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+  await fourPeople(page);
+  await expect(page.getByTestId("adjust-1")).toBeDisabled();
+  await page.getByTestId("adjust5").click();
+  await expect(page.getByTestId("elapsed")).toHaveText("00:05:00");
+  await expect(page.getByTestId("cost")).toHaveText("20,00\u00a0€");
+  await page.getByTestId("toggle").click();
+  await page.clock.fastForward("02:00");
+  await page.getByTestId("adjust-5").click();
+  await expect(page.getByTestId("elapsed")).toHaveText("00:02:00");
+  await page.getByTestId("adjust-5").click();
+  await expect(page.getByTestId("elapsed")).toHaveText("00:00:00");
+});
+
+for (const [language, typed, hourly, field] of [
+  ["fr", "42 000", "38,68\u00a0€", "38,68"],
+  ["en", "60,000", "€41.25", "41.25"],
+] as const) {
+  test("works out an hourly cost from a salary, " + language, async ({ page }) => {
+    await openApp(page, language);
+    await page.getByTestId("salary-open").click();
+    await page.getByTestId("salary").fill(typed);
+    await expect(page.getByTestId("salary-result")).toHaveText(hourly);
+    await page.getByTestId("salary-target").selectOption({ index: 1 });
+    await page.getByTestId("salary-use").click();
+    await expect(page.getByTestId("rate-2")).toHaveValue(field);
+    await expect(page.getByTestId("rate-1")).toHaveValue("60");
+    await accessible(page);
+    await fits(page);
+    await page.getByTestId("hours").fill("0");
+    await expect(page.getByTestId("salary-use")).toBeDisabled();
+  });
+}
+
+test("copies a summary without the hourly costs", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: (text: string) => {
+          document.documentElement.dataset.copied = text;
+          return Promise.resolve();
+        },
+      },
+    });
+  });
+  await openApp(page);
+  await fourPeople(page);
+  await page.getByTestId("copy").click();
+  await expect(page.getByText("Copié", { exact: true })).toBeVisible();
+  const text = await page.evaluate(() => document.documentElement.dataset.copied ?? "");
+  expect(text.replace(/[\u00a0\u202f]/g, " ").split("\n")).toEqual([
+    "Coût de la réunion (estimation)",
+    "Participants : Équipe 4",
+    "Durée : 00:30:00",
+    "Coût prévu : 120,00 €",
+    "Sur un an, 46 réunions : 5 520,00 €",
+  ]);
 });

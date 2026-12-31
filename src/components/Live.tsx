@@ -1,18 +1,42 @@
 import { formatDuration } from "../core/format";
-import type { Stopwatch } from "../core/stopwatch";
 import { useLocale } from "../i18n/context";
+import type { Meeting } from "../ui/useMeeting";
 
 interface Props {
-  watch: Stopwatch;
-  elapsedMs: number;
+  meeting: Meeting;
   cost: string;
   perMinute: string;
-  toggle: () => void;
-  reset: () => void;
 }
 
-export function Live({ watch, elapsedMs, cost, perMinute, toggle, reset }: Props) {
+const steps = [-5, -1, 1, 5];
+
+function Adjust({ meeting }: { meeting: Meeting }) {
   const { t } = useLocale();
+  return (
+    <div role="group" aria-label={t.adjust} className="actions adjust">
+      <span aria-hidden="true">{t.adjust}</span>
+      {steps.map((minutes) => {
+        const sign = minutes > 0 ? "+" : "-";
+        return (
+          <button
+            key={minutes}
+            data-testid={"adjust" + String(minutes)}
+            disabled={minutes < 0 && meeting.elapsedMs === 0}
+            onClick={() => {
+              meeting.adjust(minutes * 60_000);
+            }}
+          >
+            {sign + String(Math.abs(minutes))} min
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Live({ meeting, cost, perMinute }: Props) {
+  const { t } = useLocale();
+  const { watch, elapsedMs, ledger, toggle, reset, correct } = meeting;
   const running = watch.startedAt !== null;
   const idle = !running && watch.accumulatedMs === 0;
   const state = running ? "running" : idle ? "idle" : "paused";
@@ -51,6 +75,15 @@ export function Live({ watch, elapsedMs, cost, perMinute, toggle, reset }: Props
           {t.states[state]}
         </span>
       </div>
+      <Adjust meeting={meeting} />
+      {ledger.since > 0 && (
+        <p className="rate-change" data-testid="changed">
+          {t.changed.replace("{time}", formatDuration(ledger.since))}
+          <button data-testid="correct" onClick={correct}>
+            {t.correct}
+          </button>
+        </p>
+      )}
     </section>
   );
 }

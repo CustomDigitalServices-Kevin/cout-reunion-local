@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { annualCents, compareToTarget } from "../core/cost";
+import { compareToTarget, costCents } from "../core/cost";
 import { formatDuration } from "../core/format";
 import { parseNumber, ranges } from "../core/input";
 import { useLocale } from "../i18n/context";
+import { CopyButton } from "../ui/CopyButton";
 import { NumberField } from "./NumberField";
 
 const presets = { daily: 220, weekly: 46, biweekly: 23, monthly: 11 };
@@ -12,15 +13,22 @@ const MISSING = "...";
 
 interface Props {
   hourlyCents: number | null;
+  /** Cost of the measured duration, whatever changed on the way. */
+  costNow: number | null;
   elapsedMs: number;
   money: (cents: number) => string;
+  /** "Team 4", "Management 1". */
+  attendees: string[];
 }
 
-function Target({ hourlyCents, elapsedMs, money, minutes }: Props & { minutes: number | null }) {
+type TargetProps = Omit<Props, "attendees"> & { minutes: number | null };
+
+function Target({ hourlyCents, costNow, elapsedMs, money, minutes }: TargetProps) {
   const { t } = useLocale();
-  if (hourlyCents === null || minutes === null) return null;
+  if (hourlyCents === null || costNow === null || minutes === null) return null;
   const report = compareToTarget(hourlyCents, elapsedMs, minutes * 60_000);
   const over = report.overtimeMs > 0;
+  const difference = costNow - report.targetCents;
   const gap = Math.abs(minutes * 60_000 - elapsedMs);
   return (
     <>
@@ -37,16 +45,21 @@ function Target({ hourlyCents, elapsedMs, money, minutes }: Props & { minutes: n
         </div>
         <div className={over ? "over" : ""}>
           <dt>{over ? t.over : t.under}</dt>
-          <dd data-testid="gap">
-            {money(Math.abs(report.differenceCents))} · {formatDuration(gap)}
-          </dd>
+          <dd data-testid="gap">{formatDuration(gap)}</dd>
         </div>
+        {elapsedMs > 0 && (
+          <div className={difference > 0 ? "over" : ""}>
+            <dt>{t.difference}</dt>
+            <dd data-testid="difference">{(difference > 0 ? "+" : "") + money(difference)}</dd>
+          </div>
+        )}
       </dl>
     </>
   );
 }
 
-export function Projection({ hourlyCents, elapsedMs, money }: Props) {
+export function Projection(props: Props) {
+  const { hourlyCents, costNow, elapsedMs, money, attendees } = props;
   const { t, language } = useLocale();
   const [target, setTarget] = useState("30");
   const [frequency, setFrequency] = useState<Frequency>("weekly");
@@ -54,10 +67,24 @@ export function Projection({ hourlyCents, elapsedMs, money }: Props) {
   const minutes = parseNumber(target, ranges.target, language);
   const count =
     frequency === "custom" ? parseNumber(custom, ranges.occurrences, language) : presets[frequency];
-  function yearly(durationMs: number | null) {
-    if (hourlyCents === null || durationMs === null || count === null) return MISSING;
-    return money(annualCents(hourlyCents, durationMs, count));
-  }
+  const planned =
+    hourlyCents === null || minutes === null ? null : costCents(hourlyCents, minutes * 60_000);
+  const yearly = (cents: number | null) =>
+    cents === null || count === null ? MISSING : money(cents * count);
+  const measured = elapsedMs > 0;
+  const cost = measured ? costNow : planned;
+  const summary =
+    cost === null || minutes === null || count === null
+      ? ""
+      : [
+          t.share.title,
+          t.share.attendees + " " + attendees.join(", "),
+          t.share.duration +
+            " " +
+            (measured ? formatDuration(elapsedMs) : formatDuration(minutes * 60_000)),
+          (measured ? t.share.cost : t.share.planned) + " " + money(cost),
+          t.share.yearly.replace("{n}", count.toLocaleString(language)) + " " + money(cost * count),
+        ].join("\n");
   return (
     <div className="columns">
       <section aria-labelledby="comparison">
@@ -72,7 +99,13 @@ export function Projection({ hourlyCents, elapsedMs, money }: Props) {
           testId="target"
           change={setTarget}
         />
-        <Target hourlyCents={hourlyCents} elapsedMs={elapsedMs} money={money} minutes={minutes} />
+        <Target
+          hourlyCents={hourlyCents}
+          costNow={costNow}
+          elapsedMs={elapsedMs}
+          money={money}
+          minutes={minutes}
+        />
       </section>
       <section aria-labelledby="annual">
         <h2 id="annual">
@@ -108,20 +141,19 @@ export function Projection({ hourlyCents, elapsedMs, money }: Props) {
         <dl className="figures">
           <div>
             <dt>{t.annualTarget}</dt>
-            <dd data-testid="annual-target">
-              {yearly(minutes === null ? null : minutes * 60_000)}
-            </dd>
+            <dd data-testid="annual-target">{yearly(planned)}</dd>
           </div>
           {elapsedMs > 0 && (
             <div>
               <dt>{t.annualElapsed}</dt>
-              <dd data-testid="annual-elapsed">{yearly(elapsedMs)}</dd>
+              <dd data-testid="annual-elapsed">{yearly(costNow)}</dd>
             </div>
           )}
         </dl>
         <p>
           <small>{t.assumption}</small>
         </p>
+        <CopyButton text={summary} testId="copy" label={t.share.button} />
       </section>
     </div>
   );

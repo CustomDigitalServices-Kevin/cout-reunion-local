@@ -1,14 +1,8 @@
 import { currencies, type Currency } from "../core/format";
 import { useLocale } from "../i18n/context";
+import { defaultName, type GroupInput, labelOf } from "../ui/groups";
 import { NumberField } from "./NumberField";
-
-export interface GroupInput {
-  id: number;
-  /** Null until the user types a name, so the default follows the language. */
-  name: string | null;
-  people: string;
-  rate: string;
-}
+import { Salary } from "./Salary";
 
 interface Props {
   groups: GroupInput[];
@@ -23,10 +17,6 @@ export function Participants({ groups, currency, setGroups, setCurrency }: Props
   const { t } = useLocale();
   function update(id: number, change: Partial<GroupInput>) {
     setGroups(groups.map((group) => (group.id === id ? { ...group, ...change } : group)));
-  }
-  function defaultName(id: number) {
-    if (id === 1) return t.defaults.first;
-    return id === 2 ? t.defaults.second : t.defaults.other.replace("{n}", String(id));
   }
   function add() {
     const id = Math.max(0, ...groups.map((group) => group.id)) + 1;
@@ -55,7 +45,7 @@ export function Participants({ groups, currency, setGroups, setCurrency }: Props
         </select>
       </label>
       {groups.map((group, index) => {
-        const name = group.name ?? defaultName(group.id);
+        const name = group.name ?? defaultName(group.id, t);
         const suffix = "-" + String(index + 1);
         return (
           <fieldset key={group.id} className="group">
@@ -98,7 +88,7 @@ export function Participants({ groups, currency, setGroups, setCurrency }: Props
                 setGroups(groups.filter((item) => item.id !== group.id));
               }}
             >
-              {t.remove.replace("{name}", name || t.group + " " + String(index + 1))}
+              {t.remove.replace("{name}", labelOf(group, index, t))}
             </button>
           </fieldset>
         );
@@ -106,6 +96,13 @@ export function Participants({ groups, currency, setGroups, setCurrency }: Props
       <button data-testid="add" disabled={groups.length >= MAX_GROUPS} onClick={add}>
         {t.add}
       </button>
+      <Salary
+        currency={currency}
+        groups={groups.map((group, index) => ({ id: group.id, name: labelOf(group, index, t) }))}
+        use={(id, rate) => {
+          update(id, { rate });
+        }}
+      />
     </section>
   );
 }

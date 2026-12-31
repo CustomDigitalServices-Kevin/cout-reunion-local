@@ -17,8 +17,6 @@ export function costCents(hourlyCents: number, durationMs: number) {
 
 export interface TargetReport {
   targetCents: number;
-  /** Positive once the meeting costs more than planned. */
-  differenceCents: number;
   /** Share of the target duration already used, 1 = target reached. */
   progress: number;
   overtimeMs: number;
@@ -32,12 +30,7 @@ export function compareToTarget(
   const targetCents = costCents(hourlyCents, targetMs);
   return {
     targetCents,
-    differenceCents: costCents(hourlyCents, elapsedMs) - targetCents,
     progress: targetMs > 0 ? elapsedMs / targetMs : 0,
     overtimeMs: Math.max(0, elapsedMs - targetMs),
   };
-}
-
-export function annualCents(hourlyCents: number, durationMs: number, meetingsPerYear: number) {
-  return costCents(hourlyCents, durationMs) * meetingsPerYear;
 }

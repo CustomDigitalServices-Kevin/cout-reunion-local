@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { formatDuration, formatMoney } from "./format";
-import { parseNumber, ranges } from "./input";
+import { parseNumber, ranges, typedAmount } from "./input";
 
 test("reads French and English decimals and spaces", () => {
   expect(parseNumber("45,50", ranges.rate, "fr")).toBe(45.5);
@@ -40,4 +40,14 @@ test("reads the thousands shown in the English messages", () => {
   expect(parseNumber("10,000", ranges.people, "en")).toBe(10_000);
   expect(parseNumber("1,440", ranges.target, "en")).toBe(1440);
   expect(parseNumber("1,441", ranges.target, "en")).toBeNull();
+});
+
+test("writes an amount that it can read back", () => {
+  expect(typedAmount(3_868, "fr")).toBe("38,68");
+  expect(typedAmount(123_456, "en")).toBe("1234.56");
+  for (const language of ["fr", "en"] as const) {
+    for (const cents of [0, 5, 100, 99_999, 10_000_000]) {
+      expect(parseNumber(typedAmount(cents, language), ranges.rate, language)).toBe(cents / 100);
+    }
+  }
 });

@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Live } from "../components/Live";
-import { type GroupInput, Participants } from "../components/Participants";
+import { Participants } from "../components/Participants";
 import { Projection } from "../components/Projection";
 import { costCents, type Group, roomHourlyCents } from "../core/cost";
-import { type Currency, formatMoney } from "../core/format";
+import { ledgerCents } from "../core/ledger";
+import { type Currency, formatDuration, formatMoney } from "../core/format";
 import { parseNumber, ranges } from "../core/input";
 import { useLocale } from "../i18n/context";
 import type { Language } from "../i18n/language";
-import { useStopwatch } from "./useStopwatch";
+import { type GroupInput, labelOf } from "./groups";
+import { useMeeting } from "./useMeeting";
+import { useTitle } from "./useTitle";
 import "./tool.css";
 
 const initial: GroupInput[] = [
@@ -31,11 +34,13 @@ export function Tool() {
   const { t, language } = useLocale();
   const [groups, setGroups] = useState(initial);
   const [currency, setCurrency] = useState<Currency>("EUR");
-  const { watch, elapsedMs, toggle, reset } = useStopwatch();
   const hourlyCents = readRoom(groups, language);
+  const meeting = useMeeting(hourlyCents);
+  const { elapsedMs, watch } = meeting;
+  const costNow = hourlyCents === null ? null : ledgerCents(meeting.ledger, elapsedMs);
   const money = (cents: number) => formatMoney(cents, currency, language);
-  const amount = (durationMs: number) =>
-    hourlyCents === null ? "..." : money(costCents(hourlyCents, durationMs));
+  const cost = costNow === null ? "..." : money(costNow);
+  useTitle(watch.startedAt === null ? null : cost + " · " + formatDuration(elapsedMs));
   return (
     <>
       <Participants
@@ -50,14 +55,19 @@ export function Tool() {
         </p>
       )}
       <Live
-        watch={watch}
-        elapsedMs={elapsedMs}
-        cost={amount(elapsedMs)}
-        perMinute={amount(60_000)}
-        toggle={toggle}
-        reset={reset}
+        meeting={meeting}
+        cost={cost}
+        perMinute={hourlyCents === null ? "..." : money(costCents(hourlyCents, 60_000))}
       />
-      <Projection hourlyCents={hourlyCents} elapsedMs={elapsedMs} money={money} />
+      <Projection
+        hourlyCents={hourlyCents}
+        costNow={costNow}
+        elapsedMs={elapsedMs}
+        money={money}
+        attendees={groups.map(
+          (group, index) => labelOf(group, index, t) + " " + group.people.trim(),
+        )}
+      />
     </>
   );
 }

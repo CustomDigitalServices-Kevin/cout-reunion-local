@@ -26,6 +26,12 @@ export function start(watch: Stopwatch, now: number): Stopwatch {
   return watch.startedAt === null ? { ...watch, startedAt: now } : watch;
 }
 
+/** Adds or removes time, for a stopwatch started late or left running. Never below zero. */
+export function shift(watch: Stopwatch, deltaMs: number, now: number): Stopwatch {
+  const change = Math.max(deltaMs, -elapsed(watch, now));
+  return { ...watch, accumulatedMs: watch.accumulatedMs + change };
+}
+
 export function pause(watch: Stopwatch, now: number): Stopwatch {
   return { accumulatedMs: elapsed(watch, now), startedAt: null };
 }

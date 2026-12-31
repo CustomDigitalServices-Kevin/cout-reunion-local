@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { annualCents, compareToTarget, costCents, roomHourlyCents } from "./cost";
-import { elapsed, pause, start, stopped, wholeSeconds } from "./stopwatch";
+import { compareToTarget, costCents, roomHourlyCents } from "./cost";
+import { changeRate, ledgerCents, openLedger, shorten } from "./ledger";
+import { hourlyFromSalary } from "./salary";
+import { elapsed, pause, shift, start, stopped, wholeSeconds } from "./stopwatch";
 
 const minute = 60_000;
 const room = roomHourlyCents([{ people: 4, hourlyCents: 6_000 }]);
@@ -34,20 +36,20 @@ describe("cost", () => {
   test("reports the gap before, at and after the target", () => {
     expect(compareToTarget(room, 15 * minute, 30 * minute)).toEqual({
       targetCents: 12_000,
-      differenceCents: -6_000,
       progress: 0.5,
       overtimeMs: 0,
     });
-    expect(compareToTarget(room, 30 * minute, 30 * minute).differenceCents).toBe(0);
     expect(compareToTarget(room, 40 * minute, 30 * minute)).toMatchObject({
-      differenceCents: 4_000,
       overtimeMs: 10 * minute,
     });
     expect(compareToTarget(room, minute, 0).progress).toBe(0);
   });
 
-  test("projects a weekly meeting over a year", () => {
-    expect(annualCents(room, 30 * minute, 46)).toBe(552_000);
+  test("turns a yearly salary into an hourly cost", () => {
+    // 42,000 x 1.48 / 1,607 = 38.680...
+    expect(hourlyFromSalary(42_000, 48, 1_607)).toBe(3_868);
+    expect(hourlyFromSalary(60_000, 43, 2_080)).toBe(4_125);
+    expect(hourlyFromSalary(1_607, 0, 1_607)).toBe(100);
   });
 });
 
@@ -69,4 +71,58 @@ describe("stopwatch", () => {
   test("never goes backwards when the system clock is set back", () => {
     expect(elapsed(start({ accumulatedMs: 700, startedAt: null }, 5_000), 1_000)).toBe(700);
   });
+});
+
+describe("attendees who come and go", () => {
+  test("keeps what is spent and applies the new rate from now on", () => {
+    // 4 people for 10 minutes, 6 people for 20 minutes, 60 an hour each.
+    const ledger = changeRate(openLedger(24_000), 36_000, 10 * minute);
+    expect(ledgerCents(ledger, 10 * minute)).toBe(4_000);
+    expect(ledgerCents(ledger, 30 * minute)).toBe(16_000);
+    expect(changeRate(ledger, 36_000, 25 * minute)).toBe(ledger);
+  });
+
+  test("everybody leaves, then comes back", () => {
+    const empty = changeRate(openLedger(24_000), 0, 10 * minute);
+    const back = changeRate(empty, 24_000, 40 * minute);
+    expect(ledgerCents(back, 50 * minute)).toBe(8_000);
+  });
+
+  test("takes time back, even beyond the last change", () => {
+    const ledger = changeRate(openLedger(24_000), 36_000, 10 * minute);
+    expect(shorten(ledger, 12 * minute)).toBe(ledger);
+    expect(ledgerCents(shorten(ledger, 5 * minute), 5 * minute)).toBe(2_000);
+    expect(ledgerCents(shorten(ledger, 0), 0)).toBe(0);
+    expect(shorten(openLedger(5), 0)).toEqual(openLedger(5));
+  });
+
+  test("adds or removes minutes, running or not, never below zero", () => {
+    expect(elapsed(shift(stopped, 5 * minute, 0), 0)).toBe(5 * minute);
+    const running = start(stopped, 0);
+    const less = shift(running, -5 * minute, 2 * minute);
+    expect(elapsed(less, 2 * minute)).toBe(0);
+    expect(elapsed(less, 3 * minute)).toBe(minute);
+    expect(elapsed(shift(running, minute, 2 * minute), 3 * minute)).toBe(4 * minute);
+  });
+});
+
+test("any sequence of changes matches a count made second by second", () => {
+  let seed = 7;
+  const draw = (limit: number) => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed % limit;
+  };
+  for (let run = 0; run < 300; run++) {
+    let rate = draw(500_000);
+    let ledger = openLedger(rate);
+    let [seconds, total] = [0, 0];
+    for (let step = 0; step < 12; step++) {
+      const lasting = draw(900);
+      seconds += lasting;
+      total += lasting * rate;
+      rate = draw(4) ? draw(500_000) : 0;
+      ledger = changeRate(ledger, rate, seconds * 1000);
+    }
+    expect(ledgerCents(ledger, seconds * 1000)).toBe(Math.round(total / 3600));
+  }
 });
