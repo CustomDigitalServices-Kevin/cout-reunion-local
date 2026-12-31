@@ -77,6 +77,10 @@ export function Live({ meeting, cost, perMinute }: Props) {
           ref={main}
           className="primary"
           data-testid="toggle"
+          onKeyDown={(event) => {
+            // A key still held down after "Reset" would start again and lose the way back.
+            if (event.repeat) event.preventDefault();
+          }}
           onClick={(event) => {
             // The second click of a double click would stop what the first one started.
             if (event.detail < 2) toggle();

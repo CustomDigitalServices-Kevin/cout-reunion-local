@@ -210,12 +210,22 @@ test("keeps the keyboard in place, survives a double click and odd names", async
   await toggle.press("Enter");
   // The cost stays in the tab during a pause.
   await expect(page).toHaveTitle(/€ · 00:05:/);
-  await page.getByTestId("reset").press("Enter");
+  await page.getByTestId("reset").focus();
+  await page.keyboard.down("Enter");
   await expect(toggle).toBeFocused();
+  // The key is still held down: it repeats on the button that has just received the focus.
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(page.getByTestId("state")).toHaveText("Chronomètre à l'arrêt");
+  await expect(page.getByTestId("undo")).toBeVisible();
   await page.getByTestId("name-1").fill("$& {name}");
   await expect(page.getByTestId("remove-1")).toHaveText("Supprimer $& {name}");
   await page.getByTestId("remove-2").press("Enter");
   await expect(page.getByTestId("add")).toBeFocused();
+  await page.getByTestId("add").click();
+  await page.getByTestId("add").click();
+  await page.getByTestId("remove-1").dblclick();
+  await expect(page.getByTestId("remove-2")).toBeVisible();
 });
 
 test("switching language keeps the country of the averages, like the currency", async ({

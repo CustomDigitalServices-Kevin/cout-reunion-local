@@ -86,7 +86,9 @@ export function Participants({ groups, currency, setGroups, setCurrency }: Props
             <button
               data-testid={"remove" + suffix}
               disabled={groups.length === 1}
-              onClick={() => {
+              onClick={(event) => {
+                // The next group moves under the pointer: a double click must not remove it too.
+                if (event.detail > 1) return;
                 setGroups(groups.filter((item) => item.id !== group.id));
                 // The clicked button goes away with its group.
                 addButton.current?.focus();
