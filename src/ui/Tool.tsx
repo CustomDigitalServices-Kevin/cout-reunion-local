@@ -33,7 +33,7 @@ function readRoom(inputs: GroupInput[], language: Language) {
 export function Tool() {
   const { t, language } = useLocale();
   const [groups, setGroups] = useState(initial);
-  const [currency, setCurrency] = useState<Currency>("EUR");
+  const [currency, setCurrency] = useState<Currency>(language === "fr" ? "EUR" : "USD");
   const hourlyCents = readRoom(groups, language);
   const meeting = useMeeting(hourlyCents);
   const { elapsedMs, watch } = meeting;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale } from "../i18n/context";
 
 interface Props {
@@ -9,15 +9,23 @@ interface Props {
 
 export function CopyButton({ text, testId, label }: Props) {
   const { t } = useLocale();
-  // The result belongs to one text: any change clears the message.
-  const [result, setResult] = useState<{ text: string; ok: boolean } | null>(null);
-  const current = result?.text === text ? result : null;
+  const [result, setResult] = useState<{ ok: boolean } | null>(null);
+  // The text changes every second during a meeting: the message lasts long enough to be read.
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => {
+      setResult(null);
+    }, 6_000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [result]);
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setResult({ text, ok: true });
+      setResult({ ok: true });
     } catch {
-      setResult({ text, ok: false });
+      setResult({ ok: false });
     }
   }
   return (
@@ -25,7 +33,7 @@ export function CopyButton({ text, testId, label }: Props) {
       <button data-testid={testId} disabled={!text} onClick={() => void copy()}>
         {label ?? t.shell.copy}
       </button>
-      <span role="status">{current && (current.ok ? t.shell.copied : t.shell.copyFailed)}</span>
+      <span role="status">{result && (result.ok ? t.shell.copied : t.shell.copyFailed)}</span>
     </span>
   );
 }

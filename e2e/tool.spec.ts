@@ -11,7 +11,7 @@ async function fourPeople(page: Page) {
 
 for (const [language, cost, annual] of [
   ["fr", "120,00\u00a0€", "5\u202f520,00\u00a0€"],
-  ["en", "€120.00", "€5,520.00"],
+  ["en", "$120.00", "$5,520.00"],
 ] as const) {
   test(
     "FICHE: 4 people at 60 for 30 minutes cost 120 without pauses, " + language,
@@ -66,7 +66,7 @@ test("reads English thousands separators", async ({ page }) => {
   await page.getByTestId("remove-2").click();
   await page.getByTestId("people-1").fill("1,000");
   // 1,000 people at 60 per hour for the 30 minute target.
-  await expect(page.getByTestId("target-cost")).toHaveText("€30,000.00");
+  await expect(page.getByTestId("target-cost")).toHaveText("$30,000.00");
 });
 
 test("hides every total while a field is invalid and fits at 320 px", async ({ page }) => {
@@ -138,7 +138,7 @@ test("a stopwatch started late or left running is corrected", async ({ page }) =
 
 for (const [language, typed, hourly, field] of [
   ["fr", "42 000", "38,68\u00a0€", "38,68"],
-  ["en", "60,000", "€41.25", "41.25"],
+  ["en", "60,000", "$41.25", "41.25"],
 ] as const) {
   test("works out an hourly cost from a salary, " + language, async ({ page }) => {
     await openApp(page, language);
@@ -180,6 +180,12 @@ test("copies a summary without the hourly costs", async ({ page }) => {
   await page.getByTestId("copy").click();
   await expect(page.getByText("Copié", { exact: true })).toBeVisible();
   const text = await page.evaluate(() => document.documentElement.dataset.copied ?? "");
+  // The message outlives the next tick of the stopwatch, then goes away.
+  await page.getByTestId("toggle").click();
+  await page.getByTestId("copy").click();
+  await expect(page.getByTestId("elapsed")).toHaveText("00:00:02");
+  await expect(page.getByText("Copié", { exact: true })).toBeVisible();
+  await expect(page.getByText("Copié", { exact: true })).toHaveCount(0);
   expect(text.replace(/[\u00a0\u202f]/g, " ").split("\n")).toEqual([
     "Coût de la réunion (estimation)",
     "Participants : Équipe 4",
