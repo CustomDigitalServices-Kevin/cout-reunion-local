@@ -3,7 +3,7 @@ import { Live } from "../components/Live";
 import { Participants } from "../components/Participants";
 import { Projection } from "../components/Projection";
 import { costCents, type Group, roomHourlyCents } from "../core/cost";
-import { ledgerCents } from "../core/ledger";
+import { centsAt, rateSince } from "../core/ledger";
 import { type Currency, formatDuration, formatMoney } from "../core/format";
 import { parseNumber, ranges } from "../core/input";
 import { useLocale } from "../i18n/context";
@@ -37,7 +37,8 @@ export function Tool() {
   const hourlyCents = readRoom(groups, language);
   const meeting = useMeeting(hourlyCents);
   const { elapsedMs, watch } = meeting;
-  const costNow = hourlyCents === null ? null : ledgerCents(meeting.ledger, elapsedMs);
+  const costAt = (ms: number) => (hourlyCents === null ? null : centsAt(meeting.ledger, ms));
+  const costNow = costAt(elapsedMs);
   const money = (cents: number) => formatMoney(cents, currency, language);
   const cost = costNow === null ? "..." : money(costNow);
   useTitle(watch.startedAt === null ? null : cost + " · " + formatDuration(elapsedMs));
@@ -60,10 +61,10 @@ export function Tool() {
         perMinute={hourlyCents === null ? "..." : money(costCents(hourlyCents, 60_000))}
       />
       <Projection
-        hourlyCents={hourlyCents}
-        costNow={costNow}
+        costAt={costAt}
         elapsedMs={elapsedMs}
         money={money}
+        changed={rateSince(meeting.ledger, elapsedMs) > 0}
         attendees={groups.map(
           (group, index) => labelOf(group, index, t) + " " + group.people.trim(),
         )}

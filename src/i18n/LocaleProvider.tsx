@@ -12,7 +12,6 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = t.title;
-  }, [language, t]);
+  }, [language]);
   return <LocaleContext value={{ language, setLanguage, t }}>{children}</LocaleContext>;
 }

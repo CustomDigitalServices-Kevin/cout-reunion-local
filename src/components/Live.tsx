@@ -1,4 +1,5 @@
 import { formatDuration } from "../core/format";
+import { rateSince } from "../core/ledger";
 import { useLocale } from "../i18n/context";
 import type { Meeting } from "../ui/useMeeting";
 
@@ -36,7 +37,8 @@ function Adjust({ meeting }: { meeting: Meeting }) {
 
 export function Live({ meeting, cost, perMinute }: Props) {
   const { t } = useLocale();
-  const { watch, elapsedMs, ledger, toggle, reset, correct } = meeting;
+  const { watch, elapsedMs, toggle, reset, correct, undo } = meeting;
+  const since = rateSince(meeting.ledger, elapsedMs);
   const running = watch.startedAt !== null;
   const idle = !running && watch.accumulatedMs === 0;
   const state = running ? "running" : idle ? "idle" : "paused";
@@ -71,14 +73,22 @@ export function Live({ meeting, cost, perMinute }: Props) {
         <button data-testid="reset" disabled={idle} onClick={reset}>
           {t.reset}
         </button>
+        {meeting.canUndo && (
+          <button data-testid="undo" onClick={undo}>
+            {t.undo}
+          </button>
+        )}
         <span role="status" data-testid="state">
           {t.states[state]}
         </span>
       </div>
       <Adjust meeting={meeting} />
-      {ledger.since > 0 && (
+      <p>
+        <small>{t.adjustHint}</small>
+      </p>
+      {since > 0 && (
         <p className="rate-change" data-testid="changed">
-          {t.changed.replace("{time}", formatDuration(ledger.since))}
+          {t.changed.replace("{time}", formatDuration(since))}
           <button data-testid="correct" onClick={correct}>
             {t.correct}
           </button>

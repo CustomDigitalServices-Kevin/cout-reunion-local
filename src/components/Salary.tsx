@@ -7,23 +7,24 @@ import { NumberField } from "./NumberField";
 
 interface Props {
   currency: Currency;
-  groups: { id: number; name: string }[];
+  groups: { id: number; name: string; rate: string }[];
   use: (id: number, rate: string) => void;
 }
 
 /** Averages, with their sources in docs/sources.md. The user can change them. */
 const averages = {
-  fr: { salary: "42000", charges: "48", hours: "1607" },
-  en: { salary: "60000", charges: "43", hours: "2080" },
+  fr: { salary: "44300", charges: "48", hours: "1607" },
+  en: { salary: "69770", charges: "43", hours: "2080" },
 };
 
 /** Few people know an hourly cost, most know a yearly salary. */
 export function Salary({ currency, groups, use }: Props) {
   const { t, language } = useLocale();
-  const [typed, type] = useState<Partial<(typeof averages)["fr"]>>({});
+  const [typed, type] = useState<(typeof averages)["fr"] | null>(null);
   const [target, setTarget] = useState<number | null>(null);
-  const [used, setUsed] = useState("");
-  const values = { ...averages[language], ...typed };
+  const [used, setUsed] = useState<{ id: number; rate: string } | null>(null);
+  // Once a value is typed, the others no longer follow the language.
+  const values = typed ?? averages[language];
   const chosen = groups.find(({ id }) => id === target) ?? groups[0];
   const read = (kind: keyof typeof values) => parseNumber(values[kind], ranges[kind], language);
   const [salary, charges, hours] = [read("salary"), read("charges"), read("hours")];
@@ -31,6 +32,8 @@ export function Salary({ currency, groups, use }: Props) {
     salary === null || charges === null || hours === null
       ? null
       : hourlyFromSalary(salary, charges, hours);
+  const tooHigh = cents !== null && cents > ranges.rate.max * 100;
+  const applied = groups.find(({ id, rate }) => id === used?.id && rate === used.rate);
   const field = (kind: keyof typeof values, label: string) => (
     <NumberField
       kind={kind}
@@ -38,8 +41,8 @@ export function Salary({ currency, groups, use }: Props) {
       value={values[kind]}
       testId={kind}
       change={(value) => {
-        type({ ...typed, [kind]: value });
-        setUsed("");
+        type({ ...values, [kind]: value });
+        setUsed(null);
       }}
     />
   );
@@ -57,6 +60,7 @@ export function Salary({ currency, groups, use }: Props) {
           {cents === null ? "..." : formatMoney(cents, currency, language)}
         </strong>
       </p>
+      {tooHigh && <p className="field-error">{t.invalid.rate}</p>}
       <div className="actions">
         <label>
           {t.salary.target}
@@ -65,7 +69,7 @@ export function Salary({ currency, groups, use }: Props) {
             value={chosen?.id}
             onChange={(event) => {
               setTarget(Number(event.target.value));
-              setUsed("");
+              setUsed(null);
             }}
           >
             {groups.map(({ id, name }) => (
@@ -77,16 +81,17 @@ export function Salary({ currency, groups, use }: Props) {
         </label>
         <button
           data-testid="salary-use"
-          disabled={cents === null || !chosen}
+          disabled={cents === null || tooHigh || !chosen}
           onClick={() => {
             if (cents === null || !chosen) return;
-            use(chosen.id, typedAmount(cents, language));
-            setUsed(t.salary.used.replace("{name}", chosen.name));
+            const rate = typedAmount(cents, language);
+            use(chosen.id, rate);
+            setUsed({ id: chosen.id, rate });
           }}
         >
           {t.salary.use}
         </button>
-        <span role="status">{used}</span>
+        <span role="status">{applied && t.salary.used.replace("{name}", applied.name)}</span>
       </div>
       <p>
         <small>{t.salary.help}</small>

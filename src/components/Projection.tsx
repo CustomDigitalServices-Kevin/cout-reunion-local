@@ -1,160 +1,107 @@
 import { useState } from "react";
-import { compareToTarget, costCents } from "../core/cost";
 import { formatDuration } from "../core/format";
 import { parseNumber, ranges } from "../core/input";
+import { perYear, type Recurrence } from "../core/recurrence";
 import { useLocale } from "../i18n/context";
 import { CopyButton } from "../ui/CopyButton";
 import { NumberField } from "./NumberField";
+import { Target } from "./Target";
+import { Yearly } from "./Yearly";
 
-const presets = { daily: 220, weekly: 46, biweekly: 23, monthly: 11 };
-type Frequency = keyof typeof presets | "custom";
-const frequencies: Frequency[] = ["daily", "weekly", "biweekly", "monthly", "custom"];
 const MISSING = "...";
 
 interface Props {
-  hourlyCents: number | null;
-  /** Cost of the measured duration, whatever changed on the way. */
-  costNow: number | null;
+  /** Cost of the meeting at a duration, past or to come. Null while a field cannot be read. */
+  costAt: (ms: number) => number | null;
   elapsedMs: number;
   money: (cents: number) => string;
+  /** The hourly cost of the room moved during the meeting. */
+  changed: boolean;
   /** "Team 4", "Management 1". */
   attendees: string[];
 }
 
-type TargetProps = Omit<Props, "attendees"> & { minutes: number | null };
+interface SummaryProps extends Omit<Props, "costAt"> {
+  /** Measured duration, or the target before the start. */
+  durationMs: number;
+  cents: number;
+  count: number;
+}
 
-function Target({ hourlyCents, costNow, elapsedMs, money, minutes }: TargetProps) {
-  const { t } = useLocale();
-  if (hourlyCents === null || costNow === null || minutes === null) return null;
-  const report = compareToTarget(hourlyCents, elapsedMs, minutes * 60_000);
-  const over = report.overtimeMs > 0;
-  const difference = costNow - report.targetCents;
-  const gap = Math.abs(minutes * 60_000 - elapsedMs);
+function Summary({ elapsedMs, durationMs, cents, count, money, changed, attendees }: SummaryProps) {
+  const { t, language } = useLocale();
+  const { share } = t;
+  const text = [
+    share.title,
+    (changed ? share.lastAttendees : share.attendees) + " " + attendees.join(", "),
+    ...(changed ? [share.changed] : []),
+    share.duration + " " + formatDuration(durationMs),
+    (elapsedMs > 0 ? share.cost : share.planned) + " " + money(cents),
+    share.yearly.replace("{n}", count.toLocaleString(language)) + " " + money(cents * count),
+  ].join("\n");
   return (
-    <>
-      <progress
-        aria-label={t.progress}
-        data-testid="progress"
-        max={1}
-        value={Math.min(1, report.progress)}
-      />
-      <dl className="figures">
-        <div>
-          <dt>{t.targetCost}</dt>
-          <dd data-testid="target-cost">{money(report.targetCents)}</dd>
-        </div>
-        <div className={over ? "over" : ""}>
-          <dt>{over ? t.over : t.under}</dt>
-          <dd data-testid="gap">{formatDuration(gap)}</dd>
-        </div>
-        {elapsedMs > 0 && (
-          <div className={difference > 0 ? "over" : ""}>
-            <dt>{t.difference}</dt>
-            <dd data-testid="difference">{(difference > 0 ? "+" : "") + money(difference)}</dd>
-          </div>
-        )}
-      </dl>
-    </>
+    <section aria-labelledby="summary">
+      <h2 id="summary">
+        <span className="step">5</span>
+        {share.heading}
+      </h2>
+      <pre className="summary" data-testid="summary">
+        {text}
+      </pre>
+      <CopyButton text={text} testId="copy" label={share.button} />
+    </section>
   );
 }
 
-export function Projection(props: Props) {
-  const { hourlyCents, costNow, elapsedMs, money, attendees } = props;
+export function Projection({ costAt, ...meeting }: Props) {
+  const { elapsedMs, money } = meeting;
   const { t, language } = useLocale();
   const [target, setTarget] = useState("30");
-  const [frequency, setFrequency] = useState<Frequency>("weekly");
-  const [custom, setCustom] = useState("12");
+  const [recurrence, setRecurrence] = useState<Recurrence>({ frequency: "weekly", custom: "12" });
   const minutes = parseNumber(target, ranges.target, language);
-  const count =
-    frequency === "custom" ? parseNumber(custom, ranges.occurrences, language) : presets[frequency];
-  const planned =
-    hourlyCents === null || minutes === null ? null : costCents(hourlyCents, minutes * 60_000);
+  const targetMs = minutes === null ? null : minutes * 60_000;
+  const planned = targetMs === null ? null : costAt(targetMs);
+  const costNow = costAt(elapsedMs);
+  const count = perYear(recurrence, language);
   const yearly = (cents: number | null) =>
     cents === null || count === null ? MISSING : money(cents * count);
-  const measured = elapsedMs > 0;
-  const cost = measured ? costNow : planned;
-  const summary =
-    cost === null || minutes === null || count === null
-      ? ""
-      : [
-          t.share.title,
-          t.share.attendees + " " + attendees.join(", "),
-          t.share.duration +
-            " " +
-            (measured ? formatDuration(elapsedMs) : formatDuration(minutes * 60_000)),
-          (measured ? t.share.cost : t.share.planned) + " " + money(cost),
-          t.share.yearly.replace("{n}", count.toLocaleString(language)) + " " + money(cost * count),
-        ].join("\n");
+  const durationMs = elapsedMs > 0 ? elapsedMs : targetMs;
+  const cents = elapsedMs > 0 ? costNow : planned;
   return (
-    <div className="columns">
-      <section aria-labelledby="comparison">
-        <h2 id="comparison">
-          <span className="step">3</span>
-          {t.comparison}
-        </h2>
-        <NumberField
-          kind="target"
-          label={t.target}
-          value={target}
-          testId="target"
-          change={setTarget}
-        />
-        <Target
-          hourlyCents={hourlyCents}
-          costNow={costNow}
-          elapsedMs={elapsedMs}
-          money={money}
-          minutes={minutes}
-        />
-      </section>
-      <section aria-labelledby="annual">
-        <h2 id="annual">
-          <span className="step">4</span>
-          {t.annual}
-        </h2>
-        <label>
-          {t.frequency}
-          <select
-            data-testid="frequency"
-            value={frequency}
-            onChange={(event) => {
-              const next = frequencies.find((item) => item === event.target.value);
-              if (next) setFrequency(next);
-            }}
-          >
-            {frequencies.map((item) => (
-              <option key={item} value={item}>
-                {t.frequencies[item]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {frequency === "custom" && (
+    <>
+      <div className="columns">
+        <section aria-labelledby="comparison">
+          <h2 id="comparison">
+            <span className="step">3</span>
+            {t.comparison}
+          </h2>
           <NumberField
-            kind="occurrences"
-            label={t.occurrences}
-            value={custom}
-            testId="occurrences"
-            change={setCustom}
+            kind="target"
+            label={t.target}
+            value={target}
+            testId="target"
+            change={setTarget}
           />
-        )}
-        <dl className="figures">
-          <div>
-            <dt>{t.annualTarget}</dt>
-            <dd data-testid="annual-target">{yearly(planned)}</dd>
-          </div>
-          {elapsedMs > 0 && (
-            <div>
-              <dt>{t.annualElapsed}</dt>
-              <dd data-testid="annual-elapsed">{yearly(costNow)}</dd>
-            </div>
+          {targetMs !== null && planned !== null && costNow !== null && (
+            <Target {...{ targetMs, targetCents: planned, elapsedMs, costNow, money }} />
           )}
-        </dl>
-        <p>
-          <small>{t.assumption}</small>
-        </p>
-        <CopyButton text={summary} testId="copy" label={t.share.button} />
-      </section>
-    </div>
+        </section>
+        <section aria-labelledby="annual">
+          <h2 id="annual">
+            <span className="step">4</span>
+            {t.annual}
+          </h2>
+          <Yearly
+            recurrence={recurrence}
+            change={setRecurrence}
+            planned={yearly(planned)}
+            measured={elapsedMs > 0 ? yearly(costNow) : null}
+          />
+        </section>
+      </div>
+      {durationMs !== null && cents !== null && count !== null && (
+        <Summary {...meeting} {...{ durationMs, cents, count }} />
+      )}
+    </>
   );
 }

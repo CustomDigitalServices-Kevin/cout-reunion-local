@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { compareToTarget, costCents, roomHourlyCents } from "./cost";
-import { changeRate, ledgerCents, openLedger, shorten } from "./ledger";
+import { costCents, roomHourlyCents } from "./cost";
+import { centsAt, changeRate, openLedger, rateSince, resize } from "./ledger";
 import { hourlyFromSalary } from "./salary";
 import { elapsed, pause, shift, start, stopped, wholeSeconds } from "./stopwatch";
 
@@ -31,18 +31,6 @@ describe("cost", () => {
   test("rounds to the cent once, at the end", () => {
     // 100.00 per hour for 20 seconds = 0.5555...
     expect(costCents(10_000, 20_000)).toBe(56);
-  });
-
-  test("reports the gap before, at and after the target", () => {
-    expect(compareToTarget(room, 15 * minute, 30 * minute)).toEqual({
-      targetCents: 12_000,
-      progress: 0.5,
-      overtimeMs: 0,
-    });
-    expect(compareToTarget(room, 40 * minute, 30 * minute)).toMatchObject({
-      overtimeMs: 10 * minute,
-    });
-    expect(compareToTarget(room, minute, 0).progress).toBe(0);
   });
 
   test("turns a yearly salary into an hourly cost", () => {
@@ -77,23 +65,52 @@ describe("attendees who come and go", () => {
   test("keeps what is spent and applies the new rate from now on", () => {
     // 4 people for 10 minutes, 6 people for 20 minutes, 60 an hour each.
     const ledger = changeRate(openLedger(24_000), 36_000, 10 * minute);
-    expect(ledgerCents(ledger, 10 * minute)).toBe(4_000);
-    expect(ledgerCents(ledger, 30 * minute)).toBe(16_000);
-    expect(changeRate(ledger, 36_000, 25 * minute)).toBe(ledger);
+    expect(centsAt(ledger, 10 * minute)).toBe(4_000);
+    expect(centsAt(ledger, 30 * minute)).toBe(16_000);
+    expect(rateSince(ledger, 30 * minute)).toBe(10 * minute);
+    expect(rateSince(changeRate(ledger, 24_000, 10 * minute), 30 * minute)).toBe(0);
   });
 
   test("everybody leaves, then comes back", () => {
     const empty = changeRate(openLedger(24_000), 0, 10 * minute);
     const back = changeRate(empty, 24_000, 40 * minute);
-    expect(ledgerCents(back, 50 * minute)).toBe(8_000);
+    expect(centsAt(back, 50 * minute)).toBe(8_000);
   });
 
-  test("takes time back, even beyond the last change", () => {
+  test("takes back the last minutes and gives the same ones again", () => {
+    // 4 people for 30 minutes, then 20 people for one minute: 120 + 20.
+    const ledger = changeRate(openLedger(24_000), 120_000, 30 * minute);
+    const less = resize(ledger, 31 * minute, 26 * minute);
+    expect(centsAt(less, 26 * minute)).toBe(10_400);
+    expect(rateSince(less, 26 * minute)).toBe(26 * minute);
+    expect(centsAt(resize(less, 26 * minute, 31 * minute), 31 * minute)).toBe(14_000);
+    // More than what was taken: the rest counts at the current rate.
+    expect(centsAt(resize(less, 26 * minute, 32 * minute), 32 * minute)).toBe(16_000);
+    expect(centsAt(resize(ledger, 31 * minute, 0), 0)).toBe(0);
+  });
+
+  test("a peak taken back leaves nothing behind", () => {
+    let ledger = changeRate(openLedger(24_000), 240_000, 50 * minute);
+    ledger = changeRate(ledger, 24_000, 60 * minute);
+    ledger = resize(ledger, 60 * minute, 55 * minute);
+    ledger = resize(ledger, 55 * minute, 50 * minute);
+    expect(centsAt(ledger, 50 * minute)).toBe(20_000);
+    expect(rateSince(ledger, 50 * minute)).toBe(0);
+  });
+
+  test("the cost at a target keeps the past and extends the current rate", () => {
+    // 4 people for 20 minutes, then one: 80 + 10 at 30 minutes.
+    const left = changeRate(openLedger(24_000), 6_000, 20 * minute);
+    expect(centsAt(left, 30 * minute)).toBe(9_000);
+    // A target already passed does not move when people join.
+    const joined = changeRate(openLedger(24_000), 60_000, 40 * minute);
+    expect(centsAt(joined, 30 * minute)).toBe(12_000);
+  });
+
+  test("a clock set back never gives a negative cost", () => {
     const ledger = changeRate(openLedger(24_000), 36_000, 10 * minute);
-    expect(shorten(ledger, 12 * minute)).toBe(ledger);
-    expect(ledgerCents(shorten(ledger, 5 * minute), 5 * minute)).toBe(2_000);
-    expect(ledgerCents(shorten(ledger, 0), 0)).toBe(0);
-    expect(shorten(openLedger(5), 0)).toEqual(openLedger(5));
+    expect(centsAt(ledger, minute)).toBe(400);
+    expect(centsAt(changeRate(ledger, 60_000, 0), 0)).toBe(0);
   });
 
   test("adds or removes minutes, running or not, never below zero", () => {
@@ -106,7 +123,7 @@ describe("attendees who come and go", () => {
   });
 });
 
-test("any sequence of changes matches a count made second by second", () => {
+test("any sequence matches a list of seconds, one rate each", () => {
   let seed = 7;
   const draw = (limit: number) => {
     seed = (seed * 48_271) % 2_147_483_647;
@@ -115,14 +132,30 @@ test("any sequence of changes matches a count made second by second", () => {
   for (let run = 0; run < 300; run++) {
     let rate = draw(500_000);
     let ledger = openLedger(rate);
-    let [seconds, total] = [0, 0];
-    for (let step = 0; step < 12; step++) {
-      const lasting = draw(900);
-      seconds += lasting;
-      total += lasting * rate;
-      rate = draw(4) ? draw(500_000) : 0;
-      ledger = changeRate(ledger, rate, seconds * 1000);
+    let [seconds, removed]: [number[], number[]] = [[], []];
+    const pass = (count: number) => {
+      seconds.push(...Array.from({ length: count }, () => rate));
+    };
+    for (let step = 0; step < 15; step++) {
+      const [before, size] = [seconds.length, draw(400)];
+      const action = draw(4);
+      if (action === 0) {
+        rate = draw(4) ? draw(500_000) : 0;
+        ledger = changeRate(ledger, rate, before * 1000);
+        removed = [];
+      } else if (action === 1) {
+        const kept = Math.max(0, before - size);
+        removed = [...seconds.slice(kept), ...removed];
+        seconds = seconds.slice(0, kept);
+        ledger = resize(ledger, before * 1000, kept * 1000);
+      } else if (action === 2) {
+        seconds.push(...removed.slice(0, size));
+        removed = removed.slice(size);
+        pass(before + size - seconds.length);
+        ledger = resize(ledger, before * 1000, (before + size) * 1000);
+      } else pass(size);
+      const total = seconds.reduce((sum, value) => sum + value, 0);
+      expect(centsAt(ledger, seconds.length * 1000)).toBe(Math.round(total / 3600));
     }
-    expect(ledgerCents(ledger, seconds * 1000)).toBe(Math.round(total / 3600));
   }
 });

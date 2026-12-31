@@ -14,23 +14,3 @@ export function roomHourlyCents(groups: readonly Group[]) {
 export function costCents(hourlyCents: number, durationMs: number) {
   return Math.round((hourlyCents * durationMs) / HOUR);
 }
-
-export interface TargetReport {
-  targetCents: number;
-  /** Share of the target duration already used, 1 = target reached. */
-  progress: number;
-  overtimeMs: number;
-}
-
-export function compareToTarget(
-  hourlyCents: number,
-  elapsedMs: number,
-  targetMs: number,
-): TargetReport {
-  const targetCents = costCents(hourlyCents, targetMs);
-  return {
-    targetCents,
-    progress: targetMs > 0 ? elapsedMs / targetMs : 0,
-    overtimeMs: Math.max(0, elapsedMs - targetMs),
-  };
-}

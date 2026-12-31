@@ -98,7 +98,11 @@ export function Participants({ groups, currency, setGroups, setCurrency }: Props
       </button>
       <Salary
         currency={currency}
-        groups={groups.map((group, index) => ({ id: group.id, name: labelOf(group, index, t) }))}
+        groups={groups.map((group, index) => ({
+          id: group.id,
+          name: labelOf(group, index, t),
+          rate: group.rate,
+        }))}
         use={(id, rate) => {
           update(id, { rate });
         }}

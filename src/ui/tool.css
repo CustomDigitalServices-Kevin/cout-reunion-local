@@ -64,6 +64,12 @@ input[aria-invalid="true"] {
   color: #004237;
   border-left: 3px solid var(--accent);
 }
+.summary {
+  margin-block: 0 1rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
 .salary {
   margin-top: 1.25rem;
 }

@@ -16,13 +16,15 @@ Outil gratuit sous [licence MIT](LICENSE).
 
 Rien ne quitte votre navigateur : la politique de sécurité de la page interdit les connexions réseau.
 Seule la langue de l'interface est mémorisée. Fermer ou recharger l'onglet efface la saisie et la mesure ;
-le navigateur demande confirmation si le chronomètre tourne.
+le navigateur demande confirmation dès qu'une durée est mesurée.
 
 ### Limites
 
 - Estimation indicative, sans valeur comptable : le résultat dépend du coût horaire saisi.
 - La mesure suit l'horloge de l'ordinateur. Modifier l'heure du système pendant la réunion fausse la durée.
-- Les minutes ajoutées à la main sont comptées au coût horaire du moment.
+- Les minutes ajoutées à la main sont comptées au coût horaire du moment. Les minutes retirées sont les
+  dernières ; les ajouter de nouveau rend le même coût, tant que l'effectif n'a pas changé entre-temps.
+- Le coût à la durée cible suit les participants présents : il garde le passé et prolonge le coût actuel.
 - Changer de devise ne convertit pas les montants.
 - Le calcul depuis le salaire part de valeurs moyennes modifiables, dont les sources sont dans
   [docs/sources.md](docs/sources.md).
@@ -48,13 +50,15 @@ Watch the estimated cost of a meeting while it runs, in your browser. Free, [MIT
 
 Nothing leaves your browser: the page's security policy forbids network connections. Only the interface
 language is stored. Closing or reloading the tab clears your input and the measure; the browser asks for
-confirmation while the stopwatch runs.
+confirmation as soon as a duration has been measured.
 
 ### Limits
 
 - Indicative estimate, not an accounting figure: the result depends on the hourly cost you enter.
 - The measure follows the computer clock. Changing the system time during the meeting distorts it.
-- Minutes added by hand are counted at the hourly cost of that moment.
+- Minutes added by hand are counted at the hourly cost of that moment. Removed minutes are the last ones;
+  adding them again gives the same cost, as long as the headcount did not change in between.
+- The cost at the target duration follows the people present: it keeps the past and extends the current cost.
 - Changing the currency does not convert the amounts.
 - The calculation from a salary starts from average values you can change. Their sources are in
   [docs/sources.md](docs/sources.md).

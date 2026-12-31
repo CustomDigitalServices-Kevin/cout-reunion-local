@@ -50,11 +50,15 @@ test("shows overtime, then resets", async ({ page }) => {
   await page.getByTestId("toggle").click();
   await page.clock.runFor("06:00");
   await expect(page.getByTestId("gap")).toHaveText("00:01:00");
-  await expect(page.getByTestId("difference")).toHaveText("+4,00\u00a0€");
-  await expect(page.getByText("Dépassement")).toBeVisible();
+  await expect(page.getByTestId("difference")).toHaveText("4,00\u00a0€");
+  await expect(page.getByText("Coût du dépassement")).toBeVisible();
   await page.getByTestId("reset").click();
   await expect(page.getByTestId("elapsed")).toHaveText("00:00:00");
   await expect(page.getByTestId("state")).toHaveText("Chronomètre à l'arrêt");
+  // A reset by mistake: the meeting goes on as if nothing had happened.
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId("elapsed")).toHaveText(/^00:06:/);
+  await expect(page.getByTestId("undo")).toHaveCount(0);
 });
 
 test("reads English thousands separators", async ({ page }) => {
@@ -97,8 +101,15 @@ test("someone joins: the past keeps its cost, unless it was a correction", async
   await expect(page.getByTestId("cost")).toHaveText("...");
   await page.getByTestId("people-1").fill("6");
   await expect(page.getByTestId("cost")).toHaveText("160,00\u00a0€");
+  await expect(page.getByTestId("summary")).toContainText("Le coût horaire a changé");
+  await page.getByTestId("adjust-5").click();
+  await page.getByTestId("adjust5").click();
+  await expect(page.getByTestId("cost")).toHaveText("160,00\u00a0€");
   await page.getByTestId("correct").click();
   await expect(page.getByTestId("cost")).toHaveText("180,00\u00a0€");
+  await page.getByTestId("undo").click();
+  await expect(page.getByTestId("cost")).toHaveText("160,00\u00a0€");
+  await page.getByTestId("correct").click();
   await expect(page.getByTestId("changed")).toHaveCount(0);
   await page.getByTestId("people-1").fill("8");
   await expect(page.getByTestId("changed")).toContainText("00:30:00");
@@ -140,6 +151,14 @@ for (const [language, typed, hourly, field] of [
     await expect(page.getByTestId("rate-1")).toHaveValue("60");
     await accessible(page);
     await fits(page);
+    // The message belongs to the applied value.
+    await expect(page.locator(".salary [role=status]")).not.toBeEmpty();
+    await page.getByTestId("rate-2").fill("50");
+    await expect(page.locator(".salary [role=status]")).toBeEmpty();
+    await page.getByTestId("salary").fill("9999999");
+    await expect(page.getByTestId("salary-use")).toBeEnabled();
+    await page.getByTestId("hours").fill("1");
+    await expect(page.getByTestId("salary-use")).toBeDisabled();
     await page.getByTestId("hours").fill("0");
     await expect(page.getByTestId("salary-use")).toBeDisabled();
   });
