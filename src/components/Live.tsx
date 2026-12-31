@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { formatDuration } from "../core/format";
 import { rateSince } from "../core/ledger";
 import { useLocale } from "../i18n/context";
@@ -22,7 +23,6 @@ function Adjust({ meeting }: { meeting: Meeting }) {
           <button
             key={minutes}
             data-testid={"adjust" + String(minutes)}
-            disabled={minutes < 0 && meeting.elapsedMs === 0}
             onClick={() => {
               meeting.adjust(minutes * 60_000);
             }}
@@ -39,6 +39,12 @@ export function Live({ meeting, cost, perMinute }: Props) {
   const { t } = useLocale();
   const { watch, elapsedMs, toggle, reset, correct, undo } = meeting;
   const since = rateSince(meeting.ledger, elapsedMs);
+  const main = useRef<HTMLButtonElement>(null);
+  /** For the buttons that go away once used: the keyboard would lose its place. */
+  const thenFocusMain = (action: () => void) => () => {
+    action();
+    main.current?.focus();
+  };
   const running = watch.startedAt !== null;
   const idle = !running && watch.accumulatedMs === 0;
   const state = running ? "running" : idle ? "idle" : "paused";
@@ -67,14 +73,22 @@ export function Live({ meeting, cost, perMinute }: Props) {
         </div>
       </dl>
       <div className="actions">
-        <button className="primary" data-testid="toggle" onClick={toggle}>
+        <button
+          ref={main}
+          className="primary"
+          data-testid="toggle"
+          onClick={(event) => {
+            // The second click of a double click would stop what the first one started.
+            if (event.detail < 2) toggle();
+          }}
+        >
           {running ? t.pause : idle ? t.start : t.resume}
         </button>
-        <button data-testid="reset" disabled={idle} onClick={reset}>
+        <button data-testid="reset" disabled={idle} onClick={thenFocusMain(reset)}>
           {t.reset}
         </button>
         {meeting.canUndo && (
-          <button data-testid="undo" onClick={undo}>
+          <button data-testid="undo" onClick={thenFocusMain(undo)}>
             {t.undo}
           </button>
         )}
@@ -86,14 +100,14 @@ export function Live({ meeting, cost, perMinute }: Props) {
       <p>
         <small>{t.adjustHint}</small>
       </p>
-      {since > 0 && (
-        <p className="rate-change" data-testid="changed">
-          {t.changed.replace("{time}", formatDuration(since))}
-          <button data-testid="correct" onClick={correct}>
+      <div {...(since > 0 && { className: "rate-change", "data-testid": "changed" })}>
+        <span role="status">{since > 0 && t.changed.replace("{time}", formatDuration(since))}</span>
+        {since > 0 && (
+          <button data-testid="correct" onClick={thenFocusMain(correct)}>
             {t.correct}
           </button>
-        </p>
-      )}
+        )}
+      </div>
     </section>
   );
 }

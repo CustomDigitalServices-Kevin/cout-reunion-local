@@ -41,7 +41,9 @@ export function Tool() {
   const costNow = costAt(elapsedMs);
   const money = (cents: number) => formatMoney(cents, currency, language);
   const cost = costNow === null ? "..." : money(costNow);
-  useTitle(watch.startedAt === null ? null : cost + " · " + formatDuration(elapsedMs));
+  useTitle(
+    watch.startedAt === null && elapsedMs === 0 ? null : cost + " · " + formatDuration(elapsedMs),
+  );
   return (
     <>
       <Participants

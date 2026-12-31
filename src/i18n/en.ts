@@ -19,7 +19,10 @@ export const en: Dictionary<typeof fr> = {
     target: "Group",
     use: "Use this hourly cost",
     used: "Hourly cost applied to “{name}”.",
-    help: "Averages to adapt. 69,770 dollars is the mean yearly wage in the US (Bureau of Labor Statistics, May 2025). 2,080 hours is 52 weeks of 40 hours. 43% comes from the average cost of benefits in US private industry (same source, June 2026).",
+    help: {
+      fr: "Averages to adapt. 1,607 hours is the legal working year in France. 44,300 euros is the mean private sector salary (Insee, 2025). 48% is the French average drawn from Eurostat (2025); the real rate is lower for a small salary.",
+      en: "Averages to adapt. 69,770 dollars is the mean yearly wage in the US (Bureau of Labor Statistics, May 2025). 2,080 hours is 52 weeks of 40 hours. 43% comes from the average cost of benefits in US private industry (same source, June 2026).",
+    },
   },
   group: "Group",
   groupName: "Group name",
@@ -40,7 +43,7 @@ export const en: Dictionary<typeof fr> = {
   adjust: "Correct the duration",
   changed: "The hourly cost changed during the meeting. The new one applies from {time}.",
   adjustHint:
-    "Added minutes count at the current hourly cost: if you forgot some at the start, add them before changing the headcount. Removed minutes are the last ones.",
+    "Removed minutes are the last ones, and adding them again gives their cost back. Beyond that, an added minute counts at the current hourly cost: if you forgot some at the start, add them before changing the headcount.",
   undo: "Undo",
   correct: "Apply it to the whole meeting",
   states: {
@@ -78,7 +81,7 @@ export const en: Dictionary<typeof fr> = {
     duration: "Duration:",
     cost: "Cost:",
     planned: "Planned cost:",
-    yearly: "Over a year, {n} meetings:",
+    yearly: "Yearly cost ({n} a year):",
   },
   assumption:
     "The suggested numbers are assumptions that leave out leave and public holidays: about eight weeks for a daily meeting, six for a weekly or fortnightly one, one month for a monthly one. Pick “Another number” to enter your own.",

@@ -11,7 +11,7 @@ interface Props {
   use: (id: number, rate: string) => void;
 }
 
-/** Averages, with their sources in docs/sources.md. The user can change them. */
+/** French and US averages, with their sources in docs/sources.md. The user can change them. */
 const averages = {
   fr: { salary: "44300", charges: "48", hours: "1607" },
   en: { salary: "69770", charges: "43", hours: "2080" },
@@ -20,11 +20,11 @@ const averages = {
 /** Few people know an hourly cost, most know a yearly salary. */
 export function Salary({ currency, groups, use }: Props) {
   const { t, language } = useLocale();
-  const [typed, type] = useState<(typeof averages)["fr"] | null>(null);
+  // Like the currency, the country is the one of the first language: a switch converts nothing.
+  const [country] = useState(language);
+  const [values, setValues] = useState(averages[country]);
   const [target, setTarget] = useState<number | null>(null);
   const [used, setUsed] = useState<{ id: number; rate: string } | null>(null);
-  // Once a value is typed, the others no longer follow the language.
-  const values = typed ?? averages[language];
   const chosen = groups.find(({ id }) => id === target) ?? groups[0];
   const read = (kind: keyof typeof values) => parseNumber(values[kind], ranges[kind], language);
   const [salary, charges, hours] = [read("salary"), read("charges"), read("hours")];
@@ -41,7 +41,7 @@ export function Salary({ currency, groups, use }: Props) {
       value={values[kind]}
       testId={kind}
       change={(value) => {
-        type({ ...values, [kind]: value });
+        setValues({ ...values, [kind]: value });
         setUsed(null);
       }}
     />
@@ -91,10 +91,10 @@ export function Salary({ currency, groups, use }: Props) {
         >
           {t.salary.use}
         </button>
-        <span role="status">{applied && t.salary.used.replace("{name}", applied.name)}</span>
+        <span role="status">{applied && t.salary.used.replace("{name}", () => applied.name)}</span>
       </div>
       <p>
-        <small>{t.salary.help}</small>
+        <small>{t.salary.help[country]}</small>
       </p>
     </details>
   );

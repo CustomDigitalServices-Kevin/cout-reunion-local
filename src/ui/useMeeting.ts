@@ -75,7 +75,7 @@ export function useMeeting(rate: number | null) {
     const time = Date.now();
     const next = shift(watch, deltaMs, time);
     const [from, to] = [watch, next].map((item) => wholeSeconds(elapsed(item, time)));
-    if (from === undefined || to === undefined) return;
+    if (from === undefined || to === undefined || from === to) return;
     update({ watch: next, ledger: resize(ledger, from, to) }, time);
   };
   /** The current rate applies to the whole meeting, as if nothing had changed. */

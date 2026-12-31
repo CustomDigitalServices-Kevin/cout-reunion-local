@@ -124,7 +124,8 @@ test("a stopwatch started late or left running is corrected", async ({ page }) =
   // The test clock ticks on its own: freeze it, then jump.
   await page.clock.pauseAt(new Date(start.getTime() + 60_000));
   await fourPeople(page);
-  await expect(page.getByTestId("adjust-1")).toBeDisabled();
+  await page.getByTestId("adjust-1").click();
+  await expect(page.getByTestId("elapsed")).toHaveText("00:00:00");
   await page.getByTestId("adjust5").click();
   await expect(page.getByTestId("elapsed")).toHaveText("00:05:00");
   await expect(page.getByTestId("cost")).toHaveText("20,00\u00a0€");
@@ -191,6 +192,38 @@ test("copies a summary without the hourly costs", async ({ page }) => {
     "Participants : Équipe 4",
     "Durée : 00:30:00",
     "Coût prévu : 120,00 €",
-    "Sur un an, 46 réunions : 5 520,00 €",
+    "Coût annuel (46 par an) : 5 520,00 €",
   ]);
+});
+
+test("keeps the keyboard in place, survives a double click and odd names", async ({ page }) => {
+  await openApp(page);
+  const toggle = page.getByTestId("toggle");
+  await toggle.dblclick();
+  await expect(page.getByTestId("state")).toHaveText("Chronomètre en marche");
+  await page.getByTestId("adjust5").click();
+  await page.getByTestId("people-1").fill("6");
+  await page.getByTestId("correct").press("Enter");
+  await expect(toggle).toBeFocused();
+  await page.getByTestId("undo").press("Enter");
+  await expect(toggle).toBeFocused();
+  await toggle.press("Enter");
+  // The cost stays in the tab during a pause.
+  await expect(page).toHaveTitle(/€ · 00:05:/);
+  await page.getByTestId("reset").press("Enter");
+  await expect(toggle).toBeFocused();
+  await page.getByTestId("name-1").fill("$& {name}");
+  await expect(page.getByTestId("remove-1")).toHaveText("Supprimer $& {name}");
+  await page.getByTestId("remove-2").press("Enter");
+  await expect(page.getByTestId("add")).toBeFocused();
+});
+
+test("switching language keeps the country of the averages, like the currency", async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByTestId("salary-open").click();
+  await page.getByTestId("lang-en").click();
+  await expect(page.getByTestId("salary-result")).toHaveText("€40.80");
+  await expect(page.locator(".salary small")).toContainText("France");
 });

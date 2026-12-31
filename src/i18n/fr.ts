@@ -16,7 +16,10 @@ export const fr = {
     target: "Groupe concerné",
     use: "Utiliser ce coût horaire",
     used: "Coût horaire appliqué à « {name} ».",
-    help: "Valeurs moyennes à adapter. 1 607 heures est la durée légale annuelle en France. 44 300 € est le salaire moyen du privé (Insee, 2025). 48 % est la moyenne française tirée d'Eurostat (2025) ; le taux réel est plus bas pour un petit salaire.",
+    help: {
+      fr: "Valeurs moyennes à adapter. 1 607 heures est la durée légale annuelle en France. 44 300 € est le salaire moyen du privé (Insee, 2025). 48 % est la moyenne française tirée d'Eurostat (2025) ; le taux réel est plus bas pour un petit salaire.",
+      en: "Valeurs moyennes à adapter. 69 770 dollars est le salaire annuel moyen aux États-Unis (Bureau of Labor Statistics, mai 2025). 2 080 heures font 52 semaines de 40 heures. 43 % vient du coût moyen des avantages dans le privé américain (même source, juin 2026).",
+    },
   },
   group: "Groupe",
   groupName: "Nom du groupe",
@@ -37,7 +40,7 @@ export const fr = {
   adjust: "Corriger la durée",
   changed: "Le coût horaire a changé pendant la réunion. Le nouveau s'applique depuis {time}.",
   adjustHint:
-    "Les minutes ajoutées comptent au coût horaire actuel : pour un oubli au début, ajoutez-les avant de changer l'effectif. Les minutes retirées sont les dernières.",
+    "Les minutes retirées sont les dernières, et les rajouter rend leur coût. Au-delà, une minute ajoutée compte au coût horaire actuel : pour un oubli au début, ajoutez-la avant de changer l'effectif.",
   undo: "Annuler",
   correct: "L'appliquer à toute la réunion",
   states: {
@@ -75,7 +78,7 @@ export const fr = {
     duration: "Durée :",
     cost: "Coût :",
     planned: "Coût prévu :",
-    yearly: "Sur un an, {n} réunions :",
+    yearly: "Coût annuel ({n} par an) :",
   },
   assumption:
     "Les nombres proposés sont des hypothèses, congés et jours fériés déduits : environ huit semaines de moins pour une réunion quotidienne, six pour une réunion hebdomadaire ou toutes les deux semaines, un mois pour une réunion mensuelle. Choisissez « Autre nombre » pour saisir le vôtre.",
